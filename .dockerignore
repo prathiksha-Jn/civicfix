@@ -1,0 +1,27 @@
+# Python caches & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment secrets
+.env
+.env.local
+
+# Runtime data & uploaded user photos (stored via Docker volume)
+instance/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Git & IDE files
+.git/
+.gitignore
+.vscode/
+.idea/
+*.log
+docs/
+tests/

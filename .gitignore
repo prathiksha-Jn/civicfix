@@ -1,0 +1,36 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python cache & test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment secrets & private credentials
+.env
+.env.local
+.env.*.local
+LOGIN_DETAILS.md
+
+# Runtime database & user-uploaded files
+instance/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Logs & temporary files
+*.log
+tmp/
+temp/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

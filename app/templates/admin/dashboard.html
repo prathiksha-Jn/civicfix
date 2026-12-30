@@ -1,0 +1,192 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Admin Dashboard — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<strong>Admin Overview</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">System Analytics &amp; Verification Queue</h1>
+    <p class="page-sub">All statistics below are computed directly from live SQLite records.</p>
+  </div>
+  <div class="flex gap-1 flex-wrap">
+    <a href="{{ url_for('admin.users') }}" class="btn btn-outline btn-sm">{{ icon('users', 15) }} Manage Users</a>
+    <a href="{{ url_for('admin.escalations') }}" class="btn btn-soft-danger btn-sm">{{ icon('alert', 15) }} {{ escalations|length }} Escalations</a>
+    <a href="{{ url_for('citizen.report') }}" class="btn btn-primary btn-sm">{{ icon('plus', 15) }} Log Issue</a>
+  </div>
+</div>
+
+<!-- 6 Live Database KPI Cards -->
+<div class="kpi-grid cols-3">
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.total }}</div><div class="kpi-value" data-kpi="total">{{ analytics.kpis.total }}</div><div class="kpi-hint">Avg rating: {{ analytics.kpis.avg_rating }}/5 ({{ analytics.kpis.feedback_count }} reviews)</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('list', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.pending }}</div><div class="kpi-value" data-kpi="pending" style="color:var(--color-info);">{{ analytics.kpis.pending }}</div><div class="kpi-hint">Submitted &amp; Verified</div></div>
+    <div class="kpi-icon" style="background:var(--color-info-soft);color:var(--color-info);">{{ icon('clock', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.in_progress }}</div><div class="kpi-value" data-kpi="in_progress" style="color:#B45309;">{{ analytics.kpis.in_progress }}</div><div class="kpi-hint">Assigned &amp; active on site</div></div>
+    <div class="kpi-icon" style="background:var(--color-warning-soft);color:#B45309;">{{ icon('tool', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.resolved }} / {{ dashboard_labels.closed }}</div><div class="kpi-value" style="color:var(--color-success);"><span data-kpi="resolved">{{ analytics.kpis.resolved }}</span> / <span data-kpi="closed">{{ analytics.kpis.closed }}</span></div><div class="kpi-hint">Rate: <strong data-kpi="resolution_rate" data-kpi-suffix="%">{{ analytics.kpis.resolution_rate }}%</strong></div></div>
+    <div class="kpi-icon" style="background:var(--color-success-soft);color:var(--color-success);">{{ icon('check-circle', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.overdue }}</div><div class="kpi-value" data-kpi="overdue" style="color:var(--color-error);">{{ analytics.kpis.overdue }}</div><div class="kpi-hint">Escalated past SLA target</div></div>
+    <div class="kpi-icon" style="background:var(--color-error-soft);color:var(--color-error);">{{ icon('alert', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.avg_resolution_hours }}</div><div class="kpi-value">{{ analytics.kpis.avg_resolution_hours }}h</div><div class="kpi-hint">Across resolved complaints</div></div>
+    <div class="kpi-icon" style="background:var(--color-teal-soft);color:var(--color-teal);">{{ icon('clock', 20) }}</div>
+  </div>
+</div>
+
+<!-- Interactive Chart.js Analytics (100% Offline) -->
+<div class="charts-grid">
+  <div class="card card-pad">
+    <h2 class="card-title">Complaints by Category</h2>
+    <p class="card-subtitle">Distribution across the 5 civic infrastructure domains.</p>
+    <div class="chart-box"><canvas id="catChart"></canvas></div>
+  </div>
+  <div class="card card-pad">
+    <h2 class="card-title">Ward-Wise Complaint Volume</h2>
+    <p class="card-subtitle">Total reports logged per municipal ward.</p>
+    <div class="chart-box"><canvas id="wardChart"></canvas></div>
+  </div>
+  <div class="card card-pad">
+    <h2 class="card-title">Priority Distribution</h2>
+    <p class="card-subtitle">Transparent rule-engine priority tiers.</p>
+    <div class="chart-box"><canvas id="prioChart"></canvas></div>
+  </div>
+  <div class="card card-pad">
+    <h2 class="card-title">Worker Workload</h2>
+    <p class="card-subtitle">Active assigned vs. completed resolutions.</p>
+    <div class="chart-box"><canvas id="workerChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Master Complaint Management Table -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">All Complaints</h2>
+      <p class="card-subtitle">Verify submitted issues, override misclassified categories, or inspect timelines.</p>
+    </div>
+  </div>
+  <form method="GET" class="filter-bar">
+    <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search ID or title..." style="max-width:220px;">
+    <select name="status" class="form-select" style="width:auto;">
+      <option value="">All Statuses</option>
+      {% for st in status_flow %}<option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st }}</option>{% endfor %}
+    </select>
+    <select name="priority" class="form-select" style="width:auto;">
+      <option value="">All Priorities</option>
+      {% for p in ['Critical', 'High', 'Medium', 'Low'] %}<option value="{{ p }}" {{ 'selected' if filters.priority == p }}>{{ p }}</option>{% endfor %}
+    </select>
+    <select name="ward" class="form-select" style="width:auto;">
+      <option value="">All Wards</option>
+      {% for w in wards %}<option value="{{ w.id }}" {{ 'selected' if filters.ward == w.id }}>{{ w.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-navy btn-sm">Filter</button>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-ghost btn-sm">Reset</a>
+  </form>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Ref</th><th>Issue &amp; Ward</th><th>Category</th><th>Priority</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for c in complaints %}
+          <tr>
+            <td><a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="fw-700 text-xs">{{ c.reference_code }}</a></td>
+            <td>
+              <div class="fw-600">{{ c.title }}</div>
+              <div class="text-xs text-muted">{{ c.ward.name }} • {{ c.department.name }} • ▲ {{ c.upvote_count }}</div>
+            </td>
+            <td>
+              <form action="{{ url_for('admin.update_complaint_meta', complaint_id=c.id) }}" method="POST" class="flex gap-1 items-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="category_id" class="form-select" style="font-size:0.78rem;padding:0.28rem 0.45rem;min-width:130px;">
+                  {% for cat in categories %}
+                    <option value="{{ cat.id }}" {{ 'selected' if c.category_id == cat.id }}>{{ cat.name.split('&')[0]|trim }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-ghost btn-xs" title="Save category override">Save</button>
+              </form>
+            </td>
+            <td>{{ priority_badge(c.priority) }}</td>
+            <td>
+              {{ status_badge(c.status) }}
+              {% if c.is_overdue %}<div class="mt-1"><span class="badge badge-overdue">Overdue</span></div>{% endif %}
+            </td>
+            <td>
+              {% if c.status == 'Submitted' %}
+                <form action="{{ url_for('admin.verify_complaint', complaint_id=c.id) }}" method="POST">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-primary btn-xs">Verify</button>
+                </form>
+              {% else %}
+                <a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="btn btn-outline btn-xs">Inspect</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="empty-state">No complaints match your filter criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const ch = {{ analytics.charts | tojson }};
+  if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("catChart"), {
+      type: "bar",
+      data: {
+        labels: ch.categories.labels.map((l) => l.split("&")[0].trim()),
+        datasets: [{ label: "Complaints", data: ch.categories.values, backgroundColor: "#4F46E5", borderRadius: 7 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    new Chart(document.getElementById("wardChart"), {
+      type: "bar",
+      data: {
+        labels: ch.wards.labels,
+        datasets: [{ label: "Reports", data: ch.wards.values, backgroundColor: "#14B8A6", borderRadius: 7 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    new Chart(document.getElementById("prioChart"), {
+      type: "doughnut",
+      data: {
+        labels: ch.priorities.labels,
+        datasets: [{ data: ch.priorities.values, backgroundColor: ["#94A3B8", "#0284C7", "#F59E0B", "#DC2626"], borderWidth: 2, borderColor: "#FFF" }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+    });
+
+    new Chart(document.getElementById("workerChart"), {
+      type: "bar",
+      data: {
+        labels: ch.workers.labels,
+        datasets: [
+          { label: "Active", data: ch.workers.active, backgroundColor: "#F59E0B", borderRadius: 5 },
+          { label: "Completed", data: ch.workers.completed, backgroundColor: "#16A34A", borderRadius: 5 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+  }
+</script>
+{% endblock %}

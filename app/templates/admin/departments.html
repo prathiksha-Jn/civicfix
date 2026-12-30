@@ -1,0 +1,44 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Departments — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('admin.dashboard') }}">Admin</a><span>/</span><strong>Departments</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Civic Departments</h1>
+    <p class="page-sub">Manage responsible departments, assigned worker counts, and contact emails.</p>
+  </div>
+</div>
+
+<div class="card card-pad mb-3">
+  <h2 class="card-title mb-2">Add Department</h2>
+  <form method="POST" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group"><label class="form-label">Department Name</label><input type="text" name="name" class="form-control" required></div>
+    <div class="form-group"><label class="form-label">Short Code</label><input type="text" name="code" class="form-control" placeholder="e.g. PARKS" required></div>
+    <div class="form-group"><label class="form-label">Contact Email</label><input type="email" name="contact_email" class="form-control"></div>
+    <div class="form-group"><label class="form-label">Description</label><input type="text" name="description" class="form-control"></div>
+    <div class="form-group full" style="align-items:flex-end;"><button type="submit" class="btn btn-primary btn-sm">Add Department</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Code</th><th>Department</th><th>Description</th><th>Contact</th><th>Workers</th><th>Complaints</th></tr></thead>
+      <tbody>
+        {% for d in departments %}
+          <tr>
+            <td><span class="badge badge-teal">{{ d.code }}</span></td>
+            <td class="fw-600">{{ d.name }}</td>
+            <td class="text-sm text-secondary">{{ d.description }}</td>
+            <td class="text-xs text-muted">{{ d.contact_email or '—' }}</td>
+            <td>{{ d.workers.count() }}</td>
+            <td class="fw-700">{{ d.complaints.count() }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

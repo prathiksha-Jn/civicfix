@@ -1,0 +1,41 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Escalated Complaints — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('admin.dashboard') }}">Admin</a><span>/</span><strong>Escalations</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Overdue SLA Escalations</h1>
+    <p class="page-sub">Duplicate-free escalation records generated automatically when unresolved complaints pass their deadline.</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if escalations %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Complaint</th><th>Department / Ward</th><th>Priority</th><th>Status</th><th>Escalation Reason</th><th>State</th></tr></thead>
+        <tbody>
+          {% for e in escalations %}
+            <tr>
+              <td>
+                <a href="{{ url_for('public.track_complaint', reference_code=e.complaint.reference_code) }}" class="fw-700 text-xs">{{ e.complaint.reference_code }}</a>
+                <div class="text-sm fw-600">{{ e.complaint.title }}</div>
+              </td>
+              <td>{{ e.complaint.department.name }}<div class="text-xs text-muted">{{ e.complaint.ward.name }}</div></td>
+              <td>{{ priority_badge(e.complaint.priority) }}</td>
+              <td>{{ status_badge(e.complaint.status) }}</td>
+              <td class="text-sm text-secondary">{{ e.reason }}<div class="text-xs text-muted">Escalated {{ e.escalated_at.strftime('%d %b %Y, %H:%M') }}</div></td>
+              <td><span class="badge {{ 'badge-danger' if e.is_active else 'badge-success' }}">{{ 'Active Breach' if e.is_active else 'Resolved' }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><h3>Zero active escalations</h3><p class="text-sm">All complaints are currently within their SLA resolution deadlines.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

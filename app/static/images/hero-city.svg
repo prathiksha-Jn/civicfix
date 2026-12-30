@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 460" fill="none" role="img" aria-label="Smart city civic issue management illustration">
+  <!-- Subtle card backdrop -->
+  <rect width="640" height="460" rx="24" fill="#0F172A"/>
+  <circle cx="520" cy="95" r="120" fill="#4F46E5" fill-opacity="0.16"/>
+  <circle cx="110" cy="390" r="110" fill="#14B8A6" fill-opacity="0.12"/>
+
+  <!-- Grid dots -->
+  <g fill="#334155" fill-opacity="0.6">
+    <circle cx="48" cy="48" r="2"/><circle cx="72" cy="48" r="2"/><circle cx="96" cy="48" r="2"/>
+    <circle cx="48" cy="72" r="2"/><circle cx="72" cy="72" r="2"/><circle cx="96" cy="72" r="2"/>
+    <circle cx="540" cy="360" r="2"/><circle cx="564" cy="360" r="2"/><circle cx="588" cy="360" r="2"/>
+    <circle cx="540" cy="384" r="2"/><circle cx="564" cy="384" r="2"/><circle cx="588" cy="384" r="2"/>
+  </g>
+
+  <!-- Stylized city skyline -->
+  <rect x="64" y="218" width="66" height="174" rx="8" fill="#1E293B" stroke="#334155"/>
+  <rect x="142" y="156" width="84" height="236" rx="10" fill="#1E293B" stroke="#334155"/>
+  <rect x="238" y="106" width="102" height="286" rx="10" fill="#263349" stroke="#475569"/>
+  <rect x="352" y="176" width="76" height="216" rx="10" fill="#1E293B" stroke="#334155"/>
+  <rect x="440" y="138" width="78" height="254" rx="10" fill="#1E293B" stroke="#334155"/>
+  <rect x="530" y="226" width="54" height="166" rx="8" fill="#1E293B" stroke="#334155"/>
+
+  <!-- Building windows -->
+  <g fill="#4F46E5" fill-opacity="0.55">
+    <rect x="160" y="180" width="16" height="16" rx="3"/><rect x="190" y="180" width="16" height="16" rx="3"/>
+    <rect x="160" y="212" width="16" height="16" rx="3"/><rect x="190" y="212" width="16" height="16" rx="3"/>
+    <rect x="160" y="244" width="16" height="16" rx="3"/><rect x="190" y="244" width="16" height="16" rx="3"/>
+    <rect x="260" y="134" width="20" height="18" rx="4"/><rect x="298" y="134" width="20" height="18" rx="4"/>
+    <rect x="260" y="168" width="20" height="18" rx="4"/><rect x="298" y="168" width="20" height="18" rx="4"/>
+    <rect x="260" y="202" width="20" height="18" rx="4"/><rect x="298" y="202" width="20" height="18" rx="4"/>
+  </g>
+  <g fill="#14B8A6" fill-opacity="0.65">
+    <rect x="458" y="166" width="16" height="16" rx="3"/><rect x="486" y="166" width="16" height="16" rx="3"/>
+    <rect x="458" y="198" width="16" height="16" rx="3"/><rect x="486" y="198" width="16" height="16" rx="3"/>
+    <rect x="370" y="204" width="16" height="16" rx="3"/><rect x="396" y="204" width="16" height="16" rx="3"/>
+  </g>
+
+  <!-- Street base & lane markers -->
+  <rect x="34" y="384" width="572" height="22" rx="11" fill="#334155"/>
+  <rect x="78" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+  <rect x="166" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+  <rect x="254" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+  <rect x="342" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+  <rect x="430" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+  <rect x="518" y="393" width="44" height="4" rx="2" fill="#94A3B8"/>
+
+  <!-- Connecting smart routing path -->
+  <path d="M128 240 C175 180, 230 220, 290 156 S415 210, 480 120" stroke="#14B8A6" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+
+  <!-- Floating card: Issue Detected -->
+  <g transform="translate(56 76)">
+    <rect width="194" height="68" rx="14" fill="#FFFFFF"/>
+    <rect x="14" y="14" width="40" height="40" rx="10" fill="#EEF2FF"/>
+    <path d="M34 25v10M34 40h.01" stroke="#4F46E5" stroke-width="3" stroke-linecap="round"/>
+    <text x="64" y="31" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Auto-Categorized</text>
+    <text x="64" y="48" font-family="Inter, Segoe UI, sans-serif" font-size="11" fill="#64748B">Road Maintenance • High</text>
+  </g>
+
+  <!-- Floating card: SLA Resolved -->
+  <g transform="translate(382 62)">
+    <rect width="206" height="72" rx="14" fill="#FFFFFF"/>
+    <circle cx="34" cy="36" r="18" fill="#DCFCE7"/>
+    <path d="M26 36l5.5 5.5L42.5 30" stroke="#16A34A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="62" y="32" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Proof Verified</text>
+    <text x="62" y="50" font-family="Inter, Segoe UI, sans-serif" font-size="11" fill="#64748B">Before &amp; After Uploaded</text>
+  </g>
+
+  <!-- Floating card: Live Progress -->
+  <g transform="translate(200 284)">
+    <rect width="248" height="82" rx="14" fill="#FFFFFF"/>
+    <text x="18" y="27" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CFX-2026-1001 • Live Tracking</text>
+    <rect x="18" y="40" width="212" height="8" rx="4" fill="#E2E8F0"/>
+    <rect x="18" y="40" width="152" height="8" rx="4" fill="#4F46E5"/>
+    <circle cx="170" cy="44" r="6" fill="#14B8A6" stroke="#FFFFFF" stroke-width="2"/>
+    <text x="18" y="66" font-family="Inter, Segoe UI, sans-serif" font-size="10.5" fill="#64748B">Submitted → Verified → Assigned → In Progress</text>
+  </g>
+
+  <!-- Map pins -->
+  <g transform="translate(115 215)">
+    <circle cx="12" cy="12" r="12" fill="#F59E0B"/>
+    <circle cx="12" cy="12" r="4.5" fill="#FFFFFF"/>
+  </g>
+  <g transform="translate(468 96)">
+    <circle cx="12" cy="12" r="12" fill="#14B8A6"/>
+    <circle cx="12" cy="12" r="4.5" fill="#FFFFFF"/>
+  </g>
+</svg>

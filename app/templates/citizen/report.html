@@ -1,0 +1,239 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}Report an Issue — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('citizen.dashboard') }}">Citizen</a><span>/</span><strong>Report Issue</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Report a Civic Issue</h1>
+    <p class="page-sub">Automatic categorization, duplicate checking, and transparent priority scoring assist your submission.</p>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <form method="POST" action="{{ url_for('citizen.report') }}" enctype="multipart/form-data" class="card card-pad" id="report-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ignore_duplicates" id="ignore_duplicates" value="{{ '1' if duplicates else '0' }}">
+
+    {% if duplicates %}
+      <div class="alert alert-warning" style="flex-direction:column;align-items:stretch;">
+        <strong>Similar active complaints were found nearby!</strong>
+        <span class="text-xs">Upvote an existing issue below to boost its priority, or click "Submit as Separate Complaint" to continue.</span>
+        {% if uploaded_preview_warning %}
+          <span class="text-xs fw-600">Note: Please re-select your photograph before submitting again.</span>
+        {% endif %}
+        <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.4rem;">
+          {% for d in duplicates %}
+            <div class="dup-card">
+              <div>
+                <div class="text-sm fw-700">{{ d.title }}</div>
+                <div class="text-xs text-muted">{{ d.reference_code }} • {{ d.ward }} • {{ d.status }} • <strong>{{ d.similarity }}% match</strong></div>
+                <div class="text-xs text-secondary">{{ ' • '.join(d.reasons) }}</div>
+              </div>
+              <div class="flex gap-1">
+                <button type="button" data-upvote-ref="{{ d.reference_code }}" class="btn btn-outline btn-xs">▲ {{ d.upvote_count }}</button>
+                <a href="{{ d.url }}" class="btn btn-navy btn-xs">View</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Category Selection Cards -->
+    <div class="form-group mb-3">
+      <label class="form-label">Select Issue Category <span class="text-xs text-muted">(Auto-detected as you type if left blank)</span></label>
+      <div class="cat-picker">
+        {% for cat in categories %}
+          <label class="cat-option {{ 'selected' if form_data.get('category_id')|string == cat.id|string }}">
+            <input type="radio" name="category_id" value="{{ cat.id }}" {{ 'checked' if form_data.get('category_id')|string == cat.id|string }}>
+            <div style="width:36px;height:36px;border-radius:10px;background:{{ cat.color }};color:#FFFFFF;display:grid;place-items:center;margin:0 auto;">
+              {{ icon(cat.icon, 18) }}
+            </div>
+            <strong>{{ cat.name.split('&')[0]|trim }}</strong>
+            <span>{{ cat.department.name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group full">
+        <label class="form-label" for="title">Complaint Title *</label>
+        <input id="title" type="text" name="title" value="{{ form_data.get('title', '') }}" class="form-control" placeholder="e.g. Deep pothole near DB Road traffic signal" required minlength="5">
+      </div>
+
+      <div class="form-group full">
+        <label class="form-label" for="description">Detailed Description *</label>
+        <textarea id="description" name="description" class="form-control" placeholder="Describe exact severity, hazards, duration, or affected lane..." required minlength="12">{{ form_data.get('description', '') }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ward_id">Ward *</label>
+        <select id="ward_id" name="ward_id" class="form-select" required>
+          <option value="">Choose Ward</option>
+          {% for w in wards %}
+            <option value="{{ w.id }}" {{ 'selected' if form_data.get('ward_id')|string == w.id|string }}>{{ w.code }} — {{ w.name }} ({{ w.zone }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="landmark">Nearby Landmark</label>
+        <input id="landmark" type="text" name="landmark" value="{{ form_data.get('landmark', '') }}" class="form-control" placeholder="e.g. Opposite Central Library">
+      </div>
+
+      <div class="form-group full">
+        <label class="form-label" for="address">Street Address / Location *</label>
+        <input id="address" type="text" name="address" value="{{ form_data.get('address', '') }}" class="form-control" placeholder="e.g. Cross Cut Road, 4th Street Junction" required minlength="4">
+      </div>
+
+      <!-- Drag-and-drop Photo Upload -->
+      <div class="form-group full">
+        <label class="form-label">Upload Photograph (Optional, PNG/JPG/WEBP, max 5 MB)</label>
+        <div class="dropzone" id="photo-dropzone">
+          {{ icon('upload', 26) }}
+          <div class="text-sm fw-600 mt-1">Drag &amp; drop a photo here or click to browse</div>
+          <div class="text-xs text-muted">Helps field teams assess tools &amp; materials accurately.</div>
+          <input type="file" id="photo-input" name="photo" accept=".png,.jpg,.jpeg,.webp" style="display:none;">
+          <img id="photo-preview" class="upload-preview" alt="Selected upload preview" style="display:none;">
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mt-3" style="justify-content:flex-end;">
+      <a href="{{ url_for('citizen.dashboard') }}" class="btn btn-outline">Cancel</a>
+      <button type="submit" class="btn btn-primary btn-lg">
+        {{ 'Submit as Separate Complaint' if duplicates else 'Submit Complaint' }}
+      </button>
+    </div>
+  </form>
+
+  <!-- Right Panel: Live Smart Analysis Assistant -->
+  <div style="display:flex;flex-direction:column;gap:1.1rem;">
+    <div class="smart-box">
+      <div class="flex items-center justify-between mb-1">
+        <strong class="text-sm" style="color:var(--color-indigo-dark);">Smart Processing Preview</strong>
+        <span class="badge badge-indigo">Rule Engine</span>
+      </div>
+      <div id="smart-category-output" class="text-sm text-secondary">
+        Start typing your complaint title and description to preview automatic category routing and priority estimation.
+      </div>
+      <div id="smart-priority-output" class="text-xs text-muted mt-2"></div>
+    </div>
+
+    <div class="card card-pad">
+      <h3 class="card-title mb-1">Potential Duplicate Matches</h3>
+      <p class="card-subtitle mb-2">Checked live against active reports in the database.</p>
+      <div id="live-duplicates-list" class="text-xs text-muted">
+        No duplicates detected yet.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const dropzone = document.getElementById("photo-dropzone");
+  const photoInput = document.getElementById("photo-input");
+  const photoPreview = document.getElementById("photo-preview");
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute("content");
+
+  function previewFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      photoPreview.src = e.target.result;
+      photoPreview.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+  }
+
+  dropzone.addEventListener("click", () => photoInput.click());
+  photoInput.addEventListener("change", () => previewFile(photoInput.files[0]));
+  ["dragover", "dragenter"].forEach((ev) =>
+    dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); })
+  );
+  dropzone.addEventListener("drop", (e) => {
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      photoInput.files = dt.files;
+      previewFile(file);
+    }
+  });
+
+  // Live smart categorization & duplicate check (debounced)
+  let timer = null;
+  function triggerAnalysis() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const title = document.getElementById("title").value.trim();
+      const description = document.getElementById("description").value.trim();
+      const ward_id = document.getElementById("ward_id").value;
+      const address = document.getElementById("address").value.trim();
+      const checkedCat = document.querySelector('input[name="category_id"]:checked');
+      if (title.length < 4 && description.length < 8) return;
+
+      try {
+        const res = await fetch("/api/smart/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+          body: JSON.stringify({
+            title, description, ward_id: ward_id || null, address,
+            category_id: checkedCat ? checkedCat.value : null
+          })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const catOut = document.getElementById("smart-category-output");
+        if (data.category && data.category.name) {
+          const kw = data.category.matched_keywords.length
+            ? `Keywords: ${data.category.matched_keywords.join(", ")}`
+            : "No specific keyword hit yet (using default/selected category)";
+          catOut.innerHTML = `<strong>${data.category.name}</strong> → ${data.category.department}<div class="text-xs text-muted mt-1">${kw} • Confidence ${Math.round(data.category.confidence * 100)}%</div>`;
+        }
+        const prioOut = document.getElementById("smart-priority-output");
+        if (data.priority) {
+          prioOut.innerHTML = `<span class="badge priority-${data.priority.priority.toLowerCase()}">${data.priority.priority}</span> <span class="ml-1">${data.priority.explanation}</span>`;
+        }
+        const dupList = document.getElementById("live-duplicates-list");
+        if (data.duplicates && data.duplicates.length) {
+          dupList.innerHTML = data.duplicates.map((d) => `
+            <div class="dup-card mb-1">
+              <div>
+                <div class="text-xs fw-700" style="color:var(--color-navy);">${d.title}</div>
+                <div class="text-xs text-muted">${d.reference_code} • ${d.similarity}% match • ${d.ward}</div>
+              </div>
+              <a href="${d.url}" class="btn btn-outline btn-xs" target="_blank">View</a>
+            </div>
+          `).join("");
+        } else {
+          dupList.textContent = "No matching active complaints found.";
+        }
+      } catch (_) {}
+    }, 350);
+  }
+
+  ["title", "description", "address", "ward_id"].forEach((id) => {
+    const el = document.getElementById(id);
+    el.addEventListener("input", triggerAnalysis);
+    el.addEventListener("change", triggerAnalysis);
+  });
+  document.querySelectorAll('input[name="category_id"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      document.querySelectorAll(".cat-option").forEach((c) => c.classList.remove("selected"));
+      r.closest(".cat-option")?.classList.add("selected");
+      triggerAnalysis();
+    });
+  });
+</script>
+{% endblock %}

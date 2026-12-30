@@ -1,0 +1,15 @@
+{% extends "base_public.html" %}
+{% block title %}{{ code|default(403) }} — {{ title|default("Access Denied") }} | {{ app_title }}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card" style="text-align:center;">
+    <div class="badge badge-danger" style="font-size:0.9rem;padding:0.4rem 0.9rem;">Error {{ code|default(403) }}</div>
+    <h1 style="margin:1rem 0 0.5rem;font-size:1.6rem;">{{ title|default("Access Denied") }}</h1>
+    <p class="text-secondary text-sm">{{ message|default("You do not have permission to access this resource.") }}</p>
+    <div class="flex gap-1 mt-3" style="justify-content:center;">
+      <a href="{{ url_for('public.landing') }}" class="btn btn-primary btn-sm">Back to Home</a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-sm">Sign In</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

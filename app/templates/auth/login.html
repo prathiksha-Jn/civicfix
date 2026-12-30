@@ -1,0 +1,86 @@
+{% extends "base_public.html" %}
+{% from 'partials/icons.html' import icon %}
+{% block title %}Sign In — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card auth-card-wide">
+    <div style="text-align:center;margin-bottom:1.5rem;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="{{ app_title }}" width="44" height="44" style="margin:0 auto 0.65rem;border-radius:12px;">
+      <h1 style="margin:0;font-size:1.5rem;color:var(--color-navy);">Sign in to {{ app_title }}</h1>
+      <p class="text-sm text-muted mt-1 mb-0">Select your account role and enter your credentials to continue.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% set active_role = selected_role|default('citizen') %}
+      <fieldset class="role-fieldset">
+        <legend class="form-label mb-1">Choose Your Role</legend>
+        <div class="role-grid">
+          <label class="role-card {{ 'selected' if active_role == 'citizen' }}">
+            <input type="radio" name="role" value="citizen" {{ 'checked' if active_role == 'citizen' }} required>
+            <span class="role-icon role-icon-citizen">{{ icon('users', 20) }}</span>
+            <span class="role-meta">
+              <strong>Citizen</strong>
+              <span>Report &amp; track issues</span>
+            </span>
+          </label>
+
+          <label class="role-card {{ 'selected' if active_role == 'admin' }}">
+            <input type="radio" name="role" value="admin" {{ 'checked' if active_role == 'admin' }} required>
+            <span class="role-icon role-icon-admin">{{ icon('dashboard', 20) }}</span>
+            <span class="role-meta">
+              <strong>Administrator</strong>
+              <span>Verify &amp; oversee system</span>
+            </span>
+          </label>
+
+          <label class="role-card {{ 'selected' if active_role == 'officer' }}">
+            <input type="radio" name="role" value="officer" {{ 'checked' if active_role == 'officer' }} required>
+            <span class="role-icon role-icon-officer">{{ icon('building', 20) }}</span>
+            <span class="role-meta">
+              <strong>Department Officer</strong>
+              <span>Assign crews &amp; stock</span>
+            </span>
+          </label>
+
+          <label class="role-card {{ 'selected' if active_role == 'worker' }}">
+            <input type="radio" name="role" value="worker" {{ 'checked' if active_role == 'worker' }} required>
+            <span class="role-icon role-icon-worker">{{ icon('tool', 20) }}</span>
+            <span class="role-meta">
+              <strong>Field Worker</strong>
+              <span>Resolve &amp; upload proof</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="form-group mb-2 mt-2">
+        <label class="form-label" for="email">Email Address</label>
+        <input id="email" type="email" name="email" value="{{ email|default('') }}" class="form-control" placeholder="name@example.com" autocomplete="email" required>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" type="password" name="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-full mt-1">Sign In</button>
+    </form>
+
+    <p class="text-sm text-center text-muted mt-2 mb-0" style="text-align:center;">
+      New resident? <a href="{{ url_for('auth.register') }}" class="fw-600">Create a citizen account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.role-card input[name="role"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      document.querySelectorAll(".role-card").forEach((card) => card.classList.remove("selected"));
+      radio.closest(".role-card")?.classList.add("selected");
+    });
+  });
+</script>
+{% endblock %}

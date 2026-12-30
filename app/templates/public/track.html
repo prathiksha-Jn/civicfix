@@ -1,0 +1,305 @@
+{% extends "base_public.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Track {{ complaint.reference_code }} — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="container mt-3 mb-4" data-live-track-ref="{{ complaint.reference_code }}">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <div class="breadcrumbs">
+      <a href="{{ url_for('public.landing') }}">Home</a><span>/</span>
+      <a href="{{ url_for('public.community_complaints') }}">Community Issues</a><span>/</span>
+      <strong>{{ complaint.reference_code }}</strong>
+    </div>
+    <span class="poll-pill"><span class="poll-dot"></span> Auto-refreshing status ({{ polling_interval_ms // 1000 }}s)</span>
+  </div>
+
+  <!-- Header Summary Card -->
+  <div class="card card-pad mb-3">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div style="flex:1;min-width:260px;">
+        <div class="flex flex-wrap items-center gap-1 mb-1">
+          <span class="badge badge-indigo">{{ complaint.reference_code }}</span>
+          {{ status_badge(complaint.status, id='live-status-badge') }}
+          {{ priority_badge(complaint.priority, id='live-priority-badge') }}
+          {% if complaint.is_overdue %}
+            <span class="badge badge-overdue">SLA Breach • Overdue</span>
+          {% endif %}
+          {% if complaint.reopen_count > 0 %}
+            <span class="badge badge-warning">Reopened {{ complaint.reopen_count }}x</span>
+          {% endif %}
+        </div>
+        <h1 style="margin:0.35rem 0 0.4rem;font-size:1.55rem;color:var(--color-navy);">{{ complaint.title }}</h1>
+        <p class="text-secondary text-sm mt-0 mb-0">{{ complaint.description }}</p>
+      </div>
+      <div class="flex flex-wrap gap-1 items-center">
+        {% if current_user %}
+          <button type="button" data-upvote-ref="{{ complaint.reference_code }}" class="btn {{ 'btn-primary' if has_upvoted else 'btn-outline' }} btn-sm">
+            {{ icon('upvote', 15) }} Support (<span data-upvote-count="{{ complaint.reference_code }}">{{ complaint.upvote_count }}</span>)
+          </button>
+        {% else %}
+          <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-outline btn-sm">▲ Upvote ({{ complaint.upvote_count }})</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Lifecycle Progress Stepper -->
+    {% set current_idx = status_flow.index(complaint.status) if complaint.status in status_flow else 0 %}
+    <div class="stepper mt-3" aria-label="Resolution progress">
+      {% for st in status_flow %}
+        {% set cls = 'done' if loop.index0 < current_idx else ('current' if loop.index0 == current_idx else '') %}
+        <div class="stepper-step {{ cls }}">
+          <div class="stepper-circle">{{ '✓' if loop.index0 < current_idx else loop.index }}</div>
+          <div class="stepper-label">{{ st }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <!-- Left Column: Photos, Timeline, Role Actions, Feedback -->
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+      <!-- Before & After Photographs -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Before &amp; After Evidence</h2>
+            <p class="card-subtitle">Photographic proof uploaded by the citizen and assigned field worker.</p>
+          </div>
+        </div>
+        <div class="card-pad">
+          <div class="compare-grid">
+            <div class="compare-box">
+              {% if complaint.primary_before_image %}
+                <img src="{{ url_for('api.uploaded_file', filename=complaint.primary_before_image.filename) }}" alt="Before photograph">
+              {% else %}
+                <div class="complaint-thumb-placeholder" style="height:260px;">No before photo uploaded</div>
+              {% endif %}
+              <div class="compare-label">
+                <span>Before Report</span>
+                <span class="badge status-submitted">Citizen</span>
+              </div>
+            </div>
+            <div class="compare-box">
+              {% if complaint.primary_after_image %}
+                <img src="{{ url_for('api.uploaded_file', filename=complaint.primary_after_image.filename) }}" alt="After resolution photograph">
+              {% else %}
+                <div class="complaint-thumb-placeholder" style="height:260px;background:#F1F5F9;color:var(--color-muted);">Awaiting resolution proof</div>
+              {% endif %}
+              <div class="compare-label">
+                <span>After Resolution</span>
+                <span class="badge {{ 'badge-success' if complaint.has_after_proof else 'status-submitted' }}">{{ 'Proof Uploaded' if complaint.has_after_proof else 'Pending' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Citizen Verify / Reopen Panel -->
+      {% if current_user and current_user.role == 'citizen' and current_user.id == complaint.reporter_id and complaint.status == 'Resolved' %}
+        <div class="card" style="border-color:#99F6E4;">
+          <div class="card-header" style="background:var(--color-teal-soft);">
+            <div>
+              <h2 class="card-title" style="color:#0F766E;">Verify Completed Resolution</h2>
+              <p class="card-subtitle">Please inspect the after-resolution proof photo above and confirm or reopen.</p>
+            </div>
+          </div>
+          <div class="card-pad">
+            <form action="{{ url_for('citizen.verify_resolution', reference_code=complaint.reference_code) }}" method="POST" class="mb-3" data-confirm="Confirm that this civic issue has been resolved satisfactorily and close it?" data-confirm-title="Close Complaint">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-success">{{ icon('check-circle', 16) }} Confirm Resolution &amp; Close</button>
+            </form>
+            <form action="{{ url_for('citizen.reopen', reference_code=complaint.reference_code) }}" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="form-label" for="reopen_reason">Not satisfied? Reopen with reason</label>
+              <textarea id="reopen_reason" name="reason" class="form-control mt-1" placeholder="Explain what remains unresolved (minimum 8 characters)..." required minlength="8" style="min-height:80px;"></textarea>
+              <button type="submit" class="btn btn-soft-danger btn-sm mt-1">Reopen &amp; Return to Department</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Citizen Feedback & Star Rating -->
+      {% if complaint.feedback %}
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Citizen Feedback</h2>
+            <span style="color:#F59E0B;font-size:1.1rem;">{{ '★' * complaint.feedback.rating }}{{ '☆' * (5 - complaint.feedback.rating) }}</span>
+          </div>
+          <div class="card-pad">
+            <p class="text-sm text-secondary mt-0 mb-1">"{{ complaint.feedback.comment or 'No written comment provided.' }}"</p>
+            <span class="text-xs text-muted">Submitted {{ complaint.feedback.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+          </div>
+        </div>
+      {% elif current_user and current_user.role == 'citizen' and current_user.id == complaint.reporter_id and complaint.status == 'Closed' %}
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Rate Resolution Quality</h2>
+          </div>
+          <div class="card-pad">
+            <form action="{{ url_for('citizen.submit_feedback', reference_code=complaint.reference_code) }}" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="form-label">Star Rating (1–5)</label>
+              <div class="star-picker mt-1 mb-2">
+                {% for s in [5,4,3,2,1] %}
+                  <input type="radio" id="star{{ s }}" name="rating" value="{{ s }}" {{ 'checked' if s == 5 }} required>
+                  <label for="star{{ s }}" title="{{ s }} stars">★</label>
+                {% endfor %}
+              </div>
+              <textarea name="comment" class="form-control mb-2" placeholder="Share feedback about the response speed and repair quality..." style="min-height:80px;"></textarea>
+              <button type="submit" class="btn btn-primary btn-sm">Submit Feedback</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Worker Action Panel -->
+      {% if current_user and current_user.role == 'worker' and current_user.worker_profile and complaint.assigned_worker_id == current_user.worker_profile.id %}
+        {% if complaint.status == 'Assigned' %}
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Worker Action — Start Task</h2></div>
+            <div class="card-pad">
+              <form action="{{ url_for('worker.start_work', complaint_id=complaint.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="note" class="form-control mb-2" placeholder="Optional arrival note...">
+                <button type="submit" class="btn btn-primary btn-sm">Start Field Work</button>
+              </form>
+            </div>
+          </div>
+        {% elif complaint.status == 'In Progress' %}
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Upload Proof &amp; Resolve</h2></div>
+            <div class="card-pad">
+              <form action="{{ url_for('worker.resolve', complaint_id=complaint.id) }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group mb-2">
+                  <label class="form-label">After-Resolution Proof Photo *</label>
+                  <input type="file" name="proof_photo" accept=".png,.jpg,.jpeg,.webp" class="form-control" {{ 'required' if not complaint.has_after_proof }}>
+                </div>
+                <div class="form-group mb-2">
+                  <label class="form-label">Completion Note</label>
+                  <textarea name="note" class="form-control" style="min-height:76px;" placeholder="Describe work completed..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-success btn-sm">{{ icon('upload', 15) }} Submit Proof &amp; Mark Resolved</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+      {% endif %}
+
+      <!-- Admin / Officer Quick Assignment Panel -->
+      {% if current_user and current_user.role in ['admin', 'officer'] and complaint.status in ['Verified', 'Assigned'] and recommendations %}
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Smart Worker Recommendation</h2>
+              <p class="card-subtitle">Scored by department match, skills, availability &amp; lowest workload.</p>
+            </div>
+          </div>
+          <div class="card-pad">
+            <form action="{{ url_for('officer.assign_worker', complaint_id=complaint.id) }}" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div style="display:flex;flex-direction:column;gap:0.6rem;margin-bottom:0.85rem;">
+                {% for rec in recommendations %}
+                  <label style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.7rem 0.9rem;border:1px solid {{ 'var(--color-indigo)' if rec.is_top else 'var(--color-border)' }};border-radius:10px;cursor:pointer;background:{{ 'var(--color-indigo-soft)' if rec.is_top else '#FFFFFF' }};">
+                    <span class="flex items-center gap-1">
+                      <input type="radio" name="worker_id" value="{{ rec.worker_id }}" {{ 'checked' if rec.is_top }} {{ 'disabled' if not rec.is_available }}>
+                      <span>
+                        <strong class="text-sm">{{ rec.name }}</strong>
+                        {% if rec.is_top %}<span class="badge badge-indigo">Recommended</span>{% endif %}
+                        <div class="text-xs text-muted">{{ ' • '.join(rec.reasons) }}</div>
+                      </span>
+                    </span>
+                    <span class="badge {{ 'badge-success' if rec.is_available else 'badge-danger' }}">Score {{ rec.score }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+              <input type="text" name="notes" class="form-control mb-2" placeholder="Optional assignment instructions...">
+              <button type="submit" class="btn btn-primary btn-sm">Confirm Worker Assignment</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Vertical Status History Timeline -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Status Activity Timeline</h2>
+            <p class="card-subtitle">Complete audited history of every transition, note, and reassignment.</p>
+          </div>
+        </div>
+        <div class="card-pad">
+          <ul class="timeline">
+            {% for h in complaint.history %}
+              <li class="timeline-item {{ 'is-done' if h.to_status in ['Resolved', 'Closed'] }}">
+                <span class="timeline-dot"></span>
+                <div class="timeline-title">
+                  {% if h.from_status and h.from_status != h.to_status %}{{ h.from_status }} → {% endif %}{{ h.to_status }}
+                </div>
+                <div class="timeline-meta">
+                  {{ h.created_at.strftime('%d %b %Y, %H:%M') }}
+                  {% if h.changed_by %} • {{ h.changed_by.full_name }} ({{ h.changed_by.role_label }}){% endif %}
+                </div>
+                {% if h.note %}<div class="timeline-note">{{ h.note }}</div>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Metadata, Priority Explanation, Allocations -->
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+      <div class="card card-pad">
+        <h2 class="card-title mb-2">Complaint Details</h2>
+        <dl style="display:grid;grid-template-columns:120px 1fr;gap:0.65rem 0.5rem;margin:0;font-size:0.86rem;">
+          <dt class="text-muted">Category</dt><dd style="margin:0;font-weight:600;">{{ complaint.category.name }} {% if complaint.auto_categorized %}<span class="badge badge-teal">Auto</span>{% endif %}</dd>
+          <dt class="text-muted">Department</dt><dd style="margin:0;font-weight:600;">{{ complaint.department.name }}</dd>
+          <dt class="text-muted">Ward</dt><dd style="margin:0;">{{ complaint.ward.code }} — {{ complaint.ward.name }}</dd>
+          <dt class="text-muted">Address</dt><dd style="margin:0;">{{ complaint.address }}</dd>
+          {% if complaint.landmark %}
+            <dt class="text-muted">Landmark</dt><dd style="margin:0;">{{ complaint.landmark }}</dd>
+          {% endif %}
+          <dt class="text-muted">Assigned To</dt><dd style="margin:0;font-weight:600;" id="live-assigned-worker">{{ complaint.assigned_worker.user.full_name if complaint.assigned_worker and complaint.assigned_worker.user else 'Unassigned' }}</dd>
+          <dt class="text-muted">Reported On</dt><dd style="margin:0;">{{ complaint.created_at.strftime('%d %b %Y, %H:%M') }}</dd>
+          <dt class="text-muted">SLA Deadline</dt><dd style="margin:0;font-weight:600;color:{{ 'var(--color-error)' if complaint.is_overdue else 'var(--color-navy)' }};">{{ complaint.due_at.strftime('%d %b %Y, %H:%M') if complaint.due_at else '—' }}</dd>
+        </dl>
+      </div>
+
+      <div class="smart-box">
+        <div class="flex items-center justify-between mb-1">
+          <strong class="text-sm" style="color:var(--color-indigo-dark);">Transparent Priority Score</strong>
+          <span class="badge badge-indigo">{{ complaint.priority_score }} pts</span>
+        </div>
+        <p class="text-xs text-secondary mt-0 mb-0" id="live-priority-explanation">{{ complaint.priority_explanation }}</p>
+      </div>
+
+      {% if complaint.allocations %}
+        <div class="card card-pad">
+          <h3 class="card-title mb-2">Allocated Resources</h3>
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0.55rem;">
+            {% for a in complaint.allocations %}
+              <li class="flex justify-between items-center text-sm" style="padding-bottom:0.45rem;border-bottom:1px solid var(--color-border);">
+                <span>{{ a.resource.name }} ({{ a.quantity }} {{ a.resource.unit }})</span>
+                <span class="badge {{ 'badge-success' if a.status == 'returned' else ('status-submitted' if a.status == 'consumed' else 'badge-warning') }}">{{ a.status|title }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if current_user and current_user.role == 'admin' and complaint.status == 'Submitted' %}
+        <div class="card card-pad">
+          <h3 class="card-title mb-1">Admin Verification</h3>
+          <form action="{{ url_for('admin.verify_complaint', complaint_id=complaint.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary btn-sm w-full">Verify &amp; Route to Department</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

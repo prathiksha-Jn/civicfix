@@ -1,0 +1,43 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Manage Wards — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('admin.dashboard') }}">Admin</a><span>/</span><strong>Wards</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Municipal Wards</h1>
+    <p class="page-sub">Add or inspect wards and monitor complaint distribution by zone.</p>
+  </div>
+</div>
+
+<div class="card card-pad mb-3">
+  <h2 class="card-title mb-2">Add New Ward</h2>
+  <form method="POST" class="flex flex-wrap gap-2 items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="width:120px;"><label class="form-label text-xs">Code</label><input type="text" name="code" class="form-control" placeholder="W-06" required></div>
+    <div style="flex:2;min-width:180px;"><label class="form-label text-xs">Ward Name</label><input type="text" name="name" class="form-control" placeholder="e.g. Ukkadam" required></div>
+    <div style="flex:1;min-width:140px;"><label class="form-label text-xs">Zone</label><input type="text" name="zone" value="South Zone" class="form-control"></div>
+    <div style="width:140px;"><label class="form-label text-xs">Population Est.</label><input type="number" name="population_est" value="35000" class="form-control"></div>
+    <button type="submit" class="btn btn-primary btn-sm">Add Ward</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Code</th><th>Ward Name</th><th>Zone</th><th>Est. Population</th><th>Complaints</th></tr></thead>
+      <tbody>
+        {% for w in wards %}
+          <tr>
+            <td><span class="badge badge-indigo">{{ w.code }}</span></td>
+            <td class="fw-600">{{ w.name }}</td>
+            <td>{{ w.zone }}</td>
+            <td>{{ '{:,}'.format(w.population_est) }}</td>
+            <td class="fw-700">{{ counts.get(w.id, 0) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

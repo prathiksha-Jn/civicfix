@@ -1,0 +1,48 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Field Workers — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('officer.dashboard') }}">Department</a><span>/</span><strong>Field Workers</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Field Worker Availability &amp; Load</h1>
+    <p class="page-sub">Toggle worker availability to keep automated assignment recommendations accurate.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Worker</th><th>Department</th><th>Skills</th><th>Active Load</th><th>Completed</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for w in workers %}
+          <tr>
+            <td>
+              <div class="fw-600">{{ w.user.full_name }}</div>
+              <div class="text-xs text-muted">{{ w.user.email }}</div>
+            </td>
+            <td>{{ w.department.name }}</td>
+            <td class="text-sm text-secondary">{{ w.skills }}</td>
+            <td><strong>{{ w.active_workload }}</strong> / {{ w.max_capacity }}</td>
+            <td>{{ w.completed_count }}</td>
+            <td>
+              <span class="badge {{ 'badge-success' if w.is_available else 'badge-danger' }}">
+                {{ 'Available' if w.is_available else 'Unavailable' }}
+              </span>
+            </td>
+            <td>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="worker_id" value="{{ w.id }}">
+                <button type="submit" class="btn btn-outline btn-xs">
+                  Mark {{ 'Unavailable' if w.is_available else 'Available' }}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

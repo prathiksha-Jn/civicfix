@@ -1,0 +1,184 @@
+{% extends "base_public.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}{{ app_title }} — {{ app_tagline }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-eyebrow">{{ icon('check-circle', 15) }} Transparent Civic Issue Management</span>
+      <h1>Report civic issues. Track <span>real resolution.</span> Transform your city.</h1>
+      <p class="hero-lead">
+        {{ app_title }} connects citizens, departments, and field crews with intelligent auto-categorization, duplicate detection, transparent priority scoring, and before-and-after proof of work.
+      </p>
+      <div class="hero-cta">
+        <a href="{{ url_for('citizen.report') }}" class="btn btn-primary btn-lg">{{ icon('plus', 18) }} Report an Issue</a>
+        <a href="{{ url_for('public.community_complaints') }}" class="btn btn-outline btn-lg">{{ icon('search', 18) }} Track Complaint</a>
+      </div>
+      <form action="{{ url_for('public.track_lookup') }}" method="GET" class="hero-track-form" aria-label="Track complaint by reference code">
+        <input type="text" name="ref" placeholder="Enter tracking ID (e.g. CFX-2026-1001)" required aria-label="Complaint reference ID">
+        <button type="submit" class="btn btn-navy btn-sm">Track</button>
+      </form>
+    </div>
+    <div class="hero-visual">
+      <img src="{{ url_for('static', filename='images/hero-city.svg') }}" alt="Smart city issue routing and live tracking illustration">
+    </div>
+  </div>
+</section>
+
+<!-- Live Community Impact Statistics (Derived from SQLite) -->
+<section class="container">
+  <div class="stats-strip">
+    <div class="stat-highlight">
+      <div class="val">{{ stats.total_complaints }}</div>
+      <div class="lbl">Issues Reported</div>
+    </div>
+    <div class="stat-highlight">
+      <div class="val" style="color:var(--color-success);">{{ stats.resolved_complaints }}</div>
+      <div class="lbl">Resolved &amp; Closed</div>
+    </div>
+    <div class="stat-highlight">
+      <div class="val" style="color:var(--color-indigo);">{{ stats.resolution_rate }}%</div>
+      <div class="lbl">Resolution Rate</div>
+    </div>
+    <div class="stat-highlight">
+      <div class="val" style="color:var(--color-teal);">{{ stats.active_wards }}</div>
+      <div class="lbl">Active Wards Covered</div>
+    </div>
+  </div>
+</section>
+
+<!-- Civic Issue Categories -->
+<section class="section" id="categories">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-kicker">Supported Issue Types</span>
+      <h2 class="section-title">Five core infrastructure categories</h2>
+      <p class="section-sub">Our keyword rule engine automatically classifies reports and routes them to the responsible department.</p>
+    </div>
+    <div class="cat-grid">
+      {% for cat in categories %}
+        <a href="{{ url_for('public.community_complaints', category=cat.id) }}" class="cat-card">
+          <div class="cat-icon" style="background: {{ cat.color }};">
+            {{ icon(cat.icon, 22) }}
+          </div>
+          <h3>{{ cat.name }}</h3>
+          <p>{{ cat.description }}</p>
+          <span class="text-xs fw-600" style="color:var(--color-indigo);">{{ cat.department.name }} →</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="section section-alt" id="how-it-works">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-kicker">How CivicFix Works</span>
+      <h2 class="section-title">Intelligent routing from report to verified closure</h2>
+      <p class="section-sub">Every complaint moves through a transparent, audited lifecycle with explainable scoring rules.</p>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Report &amp; Check Duplicates</h3>
+        <p>Describe the issue, upload a photo, and choose a ward. Similar active issues are flagged automatically so citizens can upvote instead of duplicating.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Smart Categorize &amp; Prioritize</h3>
+        <p>Rule-based classification routes the issue and scores priority using severity, community upvotes, and age with a transparent explanation.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>Assign &amp; Allocate Resources</h3>
+        <p>Officers receive automated field worker recommendations favoring department match, skills, availability, and lowest active workload.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <h3>Proof, Verify &amp; Feedback</h3>
+        <p>Workers upload after-resolution photos before marking Resolved. Citizens confirm closure with ratings or reopen unresolved issues.</p>
+      </div>
+    </div>
+
+    <div class="workflow-strip mt-4" aria-label="Complaint resolution lifecycle">
+      {% for st in status_flow %}
+        <div class="wf-node">
+          <span class="wf-dot">{{ loop.index }}</span>
+          <span>{{ st }}</span>
+        </div>
+        {% if not loop.last %}<span class="wf-arrow">→</span>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Recent Community Impact -->
+<section class="section">
+  <div class="container">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div>
+        <span class="section-kicker">Live Community Feed</span>
+        <h2 class="section-title">Recent civic reports</h2>
+      </div>
+      <a href="{{ url_for('public.community_complaints') }}" class="btn btn-outline btn-sm">View All Issues →</a>
+    </div>
+    <div class="complaints-grid">
+      {% for c in recent_complaints %}
+        <div class="card complaint-card">
+          {% if c.primary_before_image %}
+            <img src="{{ url_for('api.uploaded_file', filename=c.primary_before_image.filename) }}" alt="{{ c.title }}" class="complaint-thumb">
+          {% else %}
+            <div class="complaint-thumb-placeholder">{{ c.category.name }}</div>
+          {% endif %}
+          <div class="card-pad" style="display:flex;flex-direction:column;flex:1;gap:0.6rem;">
+            <div class="flex items-center justify-between gap-1 flex-wrap">
+              <span class="text-xs fw-700 text-muted">{{ c.reference_code }}</span>
+              {{ status_badge(c.status) }}
+            </div>
+            <h3 style="margin:0;font-size:1rem;line-height:1.35;">
+              <a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" style="color:var(--color-navy);">{{ c.title }}</a>
+            </h3>
+            <p class="text-xs text-muted mt-0 mb-0">{{ c.ward.name }} • {{ c.department.name }}</p>
+            <div class="flex items-center justify-between mt-auto" style="margin-top:auto;padding-top:0.5rem;border-top:1px solid var(--color-border);">
+              {{ priority_badge(c.priority) }}
+              <span class="text-xs fw-600 text-secondary">▲ <span data-upvote-count="{{ c.reference_code }}">{{ c.upvote_count }}</span> upvotes</span>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section section-alt" id="faq">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-kicker">FAQ</span>
+      <h2 class="section-title">Frequently asked questions</h2>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item" open>
+        <summary>How does automatic duplicate detection work?</summary>
+        <div class="faq-body">CivicFix compares your report against active complaints using Python's <code>difflib</code> sequence matcher combined with category, ward, and address similarity. Matching complaints appear before submission so you can upvote an existing report or continue if your issue is distinct.</div>
+      </details>
+      <details class="faq-item">
+        <summary>How is complaint priority calculated?</summary>
+        <div class="faq-body">Every complaint receives a transparent score computed from category severity, community upvotes, and complaint age in hours. Scores map to Low, Medium, High, or Critical tiers, and the exact formula breakdown is displayed on the tracking page.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Can a citizen reject a poor resolution?</summary>
+        <div class="faq-body">Yes. Once a field worker uploads proof and marks an issue as Resolved, the reporting citizen can either verify and close it (then leave a 1–5 star rating) or reopen it with a reason, returning it to the department for reassignment while preserving the full history.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Is this connected to any live government office?</summary>
+        <div class="faq-body">No. CivicFix is an academic full-stack prototype built for educational assessment using fictional Coimbatore-inspired demo data. It is completely self-contained and runs offline after dependencies are installed.</div>
+      </details>
+    </div>
+  </div>
+</section>
+{% endblock %}

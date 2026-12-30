@@ -1,0 +1,154 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Citizen Dashboard — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<strong>Citizen Dashboard</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Welcome, {{ current_user.full_name.split()[0] }}</h1>
+    <p class="page-sub">Track your submitted civic complaints, verify completed fixes, and support neighborhood issues.</p>
+  </div>
+  <a href="{{ url_for('citizen.report') }}" class="btn btn-primary btn-sm">{{ icon('plus', 16) }} Report New Issue</a>
+</div>
+
+<div class="kpi-grid cols-5">
+  <div class="kpi-card">
+    <div><div class="kpi-label">My Reports</div><div class="kpi-value" data-kpi="total">{{ stats.total }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('list', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Pending Review</div><div class="kpi-value" data-kpi="pending">{{ stats.pending }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-info-soft);color:var(--color-info);">{{ icon('clock', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">In Progress</div><div class="kpi-value" data-kpi="in_progress">{{ stats.in_progress }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-warning-soft);color:#B45309;">{{ icon('tool', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Awaiting Verify</div><div class="kpi-value" style="color:var(--color-teal);">{{ stats.awaiting_verify }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-teal-soft);color:var(--color-teal);">{{ icon('check-circle', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Resolved / Closed</div><div class="kpi-value" data-kpi="resolved" style="color:var(--color-success);">{{ stats.resolved }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-success-soft);color:var(--color-success);">{{ icon('check', 20) }}</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="card card-pad">
+    <h2 class="card-title">My Complaint Lifecycle Breakdown</h2>
+    <p class="card-subtitle">Live status distribution of your submitted reports.</p>
+    <div class="chart-box"><canvas id="citizenStatusChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Trending Community Issues</h2>
+        <p class="card-subtitle">Upvote issues in your area to boost priority.</p>
+      </div>
+      <a href="{{ url_for('public.community_complaints') }}" class="btn btn-ghost btn-xs">View all →</a>
+    </div>
+    <div class="card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
+      {% for t in community_trending %}
+        <div class="flex items-center justify-between gap-1" style="padding-bottom:0.65rem;border-bottom:1px solid var(--color-border);">
+          <div style="min-width:0;">
+            <a href="{{ url_for('public.track_complaint', reference_code=t.reference_code) }}" class="text-sm fw-600" style="color:var(--color-navy);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t.title }}</a>
+            <div class="text-xs text-muted">{{ t.reference_code }} • {{ t.ward.name }} • {{ t.status }}</div>
+          </div>
+          <button type="button" data-upvote-ref="{{ t.reference_code }}" class="btn btn-xs {{ 'btn-primary' if t.id in upvoted_ids else 'btn-outline' }}">
+            ▲ <span data-upvote-count="{{ t.reference_code }}">{{ t.upvote_count }}</span>
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">My Submitted Complaints</h2>
+      <p class="card-subtitle">Click any tracking reference to view timelines, proof photos, verify or reopen.</p>
+    </div>
+  </div>
+  {% if complaints %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Issue</th>
+            <th>Category / Ward</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Upvotes</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in complaints %}
+            <tr>
+              <td><strong class="text-xs">{{ c.reference_code }}</strong></td>
+              <td>
+                <div class="fw-600">{{ c.title }}</div>
+                <div class="text-xs text-muted">{{ c.created_at.strftime('%d %b %Y') }}</div>
+              </td>
+              <td>
+                <div>{{ c.category.name }}</div>
+                <div class="text-xs text-muted">{{ c.ward.name }}</div>
+              </td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>
+                {{ status_badge(c.status) }}
+                {% if c.is_overdue %}<div class="mt-1"><span class="badge badge-overdue">Overdue</span></div>{% endif %}
+              </td>
+              <td class="fw-600">▲ {{ c.upvote_count }}</td>
+              <td>
+                <a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="btn {{ 'btn-success' if c.status == 'Resolved' else 'btn-outline' }} btn-xs">
+                  {{ 'Verify Fix' if c.status == 'Resolved' else 'Track' }}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>You haven't reported any issues yet</h3>
+      <p class="text-sm">Spotted a pothole, water leak, or broken streetlight? Report it in under a minute.</p>
+      <a href="{{ url_for('citizen.report') }}" class="btn btn-primary btn-sm">Report Your First Issue</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const statusData = {{ status_counts | tojson }};
+  const ctx = document.getElementById("citizenStatusChart");
+  if (ctx && typeof Chart !== "undefined") {
+    new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels: Object.keys(statusData),
+        datasets: [{
+          data: Object.values(statusData),
+          backgroundColor: ["#94A3B8", "#0284C7", "#4F46E5", "#F59E0B", "#14B8A6", "#16A34A"],
+          borderWidth: 2,
+          borderColor: "#FFFFFF"
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } }
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Work History — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('worker.dashboard') }}">Worker</a><span>/</span><strong>Work History</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Completed Work History</h1>
+    <p class="page-sub">All resolved and citizen-closed complaints completed by {{ current_user.full_name }}.</p>
+  </div>
+  <a href="{{ url_for('worker.dashboard') }}" class="btn btn-outline btn-sm">← Back to Active Tasks</a>
+</div>
+
+<div class="card">
+  {% if tasks %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Reference</th><th>Title</th><th>Ward</th><th>Priority</th><th>Status</th><th>Proof</th><th>Rating</th><th>Resolved</th></tr></thead>
+        <tbody>
+          {% for c in tasks %}
+            <tr>
+              <td><a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="fw-700 text-xs">{{ c.reference_code }}</a></td>
+              <td class="fw-600">{{ c.title }}</td>
+              <td>{{ c.ward.name }}</td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td><span class="badge {{ 'badge-success' if c.has_after_proof else 'status-submitted' }}">{{ 'Uploaded' if c.has_after_proof else '—' }}</span></td>
+              <td style="color:#F59E0B;">{{ ('★' * c.feedback.rating) if c.feedback else '—' }}</td>
+              <td class="text-xs text-muted">{{ c.resolved_at.strftime('%d %b %Y') if c.resolved_at else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><h3>No completed tasks yet</h3></div>
+  {% endif %}
+</div>
+{% endblock %}

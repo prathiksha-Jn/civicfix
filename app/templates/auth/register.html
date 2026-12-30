@@ -1,0 +1,56 @@
+{% extends "base_public.html" %}
+{% block title %}Create Citizen Account — {{ app_title }}{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:1.35rem;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="{{ app_title }}" width="42" height="42" style="margin:0 auto 0.6rem;border-radius:12px;">
+      <h1 style="margin:0;font-size:1.4rem;color:var(--color-navy);">Create Citizen Account</h1>
+      <p class="text-xs text-muted mt-1 mb-0">Public registration creates Citizen accounts only.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group mb-2">
+        <label class="form-label" for="full_name">Full Name *</label>
+        <input id="full_name" type="text" name="full_name" value="{{ form_data.full_name|default('') }}" class="form-control" required minlength="2">
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label" for="email">Email Address *</label>
+        <input id="email" type="email" name="email" value="{{ form_data.email|default('') }}" class="form-control" required>
+      </div>
+      <div class="form-grid mb-2">
+        <div class="form-group">
+          <label class="form-label" for="phone">Phone</label>
+          <input id="phone" type="text" name="phone" value="{{ form_data.phone|default('') }}" class="form-control" placeholder="Optional">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ward_id">Home Ward</label>
+          <select id="ward_id" name="ward_id" class="form-select">
+            <option value="">Select Ward</option>
+            {% for w in wards %}
+              <option value="{{ w.id }}" {{ 'selected' if form_data.ward_id == w.id }}>{{ w.code }} — {{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-grid mb-2">
+        <div class="form-group">
+          <label class="form-label" for="password">Password *</label>
+          <input id="password" type="password" name="password" class="form-control" required minlength="6">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="confirm_password">Confirm *</label>
+          <input id="confirm_password" type="password" name="confirm_password" class="form-control" required minlength="6">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full mt-1">Register as Citizen</button>
+    </form>
+
+    <p class="text-sm text-muted mt-2 mb-0" style="text-align:center;">
+      Already registered? <a href="{{ url_for('auth.login') }}" class="fw-600">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

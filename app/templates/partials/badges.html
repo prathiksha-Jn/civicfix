@@ -1,0 +1,9 @@
+{% macro status_badge(status, id='') -%}
+  {% set cls = status.lower().replace(' ', '-') %}
+  <span {% if id %}id="{{ id }}"{% endif %} class="badge status-{{ cls }}"><span class="badge-dot"></span>{{ status }}</span>
+{%- endmacro %}
+
+{% macro priority_badge(priority, id='') -%}
+  {% set cls = priority.lower() %}
+  <span {% if id %}id="{{ id }}"{% endif %} class="badge priority-{{ cls }}">{{ priority }}</span>
+{%- endmacro %}

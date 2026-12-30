@@ -1,0 +1,111 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Field Worker Dashboard — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<strong>Field Worker</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Assigned Field Tasks</h1>
+    <p class="page-sub">
+      {% if profile %}
+        {{ profile.department.name }} • Skills: {{ profile.skills }}
+      {% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('worker.history') }}" class="btn btn-outline btn-sm">{{ icon('clock', 15) }} Work History</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div><div class="kpi-label">Newly Assigned</div><div class="kpi-value" data-kpi="assigned">{{ stats.assigned|default(0) }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('list', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">In Progress</div><div class="kpi-value" data-kpi="in_progress" style="color:#B45309;">{{ stats.in_progress|default(0) }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-warning-soft);color:#B45309;">{{ icon('tool', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Completed</div><div class="kpi-value" data-kpi="completed" style="color:var(--color-success);">{{ stats.completed|default(0) }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-success-soft);color:var(--color-success);">{{ icon('check-circle', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Overdue Tasks</div><div class="kpi-value" data-kpi="overdue" style="color:var(--color-error);">{{ stats.overdue|default(0) }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-error-soft);color:var(--color-error);">{{ icon('alert', 20) }}</div>
+  </div>
+</div>
+
+{% if active_tasks %}
+  <div style="display:flex;flex-direction:column;gap:1rem;">
+    {% for task in active_tasks %}
+      <div class="card card-pad">
+        <div class="flex flex-wrap justify-between items-start gap-2">
+          <div style="flex:1;min-width:260px;">
+            <div class="flex flex-wrap items-center gap-1 mb-1">
+              <span class="badge badge-indigo">{{ task.reference_code }}</span>
+              {{ status_badge(task.status) }}
+              {{ priority_badge(task.priority) }}
+              {% if task.is_overdue %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+            </div>
+            <h2 style="margin:0.35rem 0;font-size:1.1rem;">
+              <a href="{{ url_for('public.track_complaint', reference_code=task.reference_code) }}" style="color:var(--color-navy);">{{ task.title }}</a>
+            </h2>
+            <p class="text-sm text-secondary mt-0 mb-1">{{ task.description }}</p>
+            <div class="text-xs text-muted">{{ task.address }}, {{ task.ward.name }} • Due: {{ task.due_at.strftime('%d %b %Y, %H:%M') if task.due_at else '—' }}</div>
+          </div>
+
+          <div style="min-width:280px;max-width:360px;flex:1;">
+            {% if task.status == 'Assigned' %}
+              <form action="{{ url_for('worker.start_work', complaint_id=task.id) }}" method="POST" style="display:flex;flex-direction:column;gap:0.5rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="note" class="form-control" placeholder="Site arrival note (optional)...">
+                <button type="submit" class="btn btn-primary btn-sm">Start Work (Move to In Progress)</button>
+              </form>
+            {% elif task.status == 'In Progress' %}
+              <form action="{{ url_for('worker.resolve', complaint_id=task.id) }}" method="POST" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:0.5rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="text-xs fw-700">Upload After-Resolution Proof *</label>
+                <input type="file" name="proof_photo" accept=".png,.jpg,.jpeg,.webp" class="form-control" required>
+                <input type="text" name="note" class="form-control" placeholder="Summary of repair completed...">
+                <button type="submit" class="btn btn-success btn-sm">{{ icon('upload', 15) }} Upload Proof &amp; Mark Resolved</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <h3>All caught up! No active assignments.</h3>
+    <p class="text-sm">Your department officer will notify you when a new task is assigned.</p>
+  </div>
+{% endif %}
+
+{% if completed_tasks %}
+  <div class="card mt-3">
+    <div class="card-header">
+      <h2 class="card-title">Recently Completed Tasks</h2>
+      <a href="{{ url_for('worker.history') }}" class="btn btn-ghost btn-xs">Full history →</a>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Ref</th><th>Issue</th><th>Ward</th><th>Status</th><th>Resolved On</th></tr></thead>
+        <tbody>
+          {% for c in completed_tasks %}
+            <tr>
+              <td><a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="fw-700 text-xs">{{ c.reference_code }}</a></td>
+              <td>{{ c.title }}</td>
+              <td>{{ c.ward.name }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td class="text-xs text-muted">{{ c.resolved_at.strftime('%d %b %Y, %H:%M') if c.resolved_at else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

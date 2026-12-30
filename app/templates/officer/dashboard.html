@@ -1,0 +1,150 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Department Officer Dashboard — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<strong>{{ department.name if department else 'Department' }}</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ department.name if department else 'Department' }} Workspace</h1>
+    <p class="page-sub">Assign recommended field workers, monitor SLA deadlines, and manage departmental resources.</p>
+  </div>
+  <div class="flex gap-1">
+    <a href="{{ url_for('officer.workers') }}" class="btn btn-outline btn-sm">{{ icon('users', 15) }} Workers</a>
+    <a href="{{ url_for('officer.resources') }}" class="btn btn-primary btn-sm">{{ icon('tool', 15) }} Resources</a>
+  </div>
+</div>
+
+<div class="kpi-grid cols-5">
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.total }}</div><div class="kpi-value" data-kpi="total">{{ analytics.kpis.total }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('list', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Needs Assign</div><div class="kpi-value" data-kpi="pending" style="color:var(--color-info);">{{ analytics.kpis.pending }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-info-soft);color:var(--color-info);">{{ icon('clock', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.in_progress }}</div><div class="kpi-value" data-kpi="in_progress" style="color:#B45309;">{{ analytics.kpis.in_progress }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-warning-soft);color:#B45309;">{{ icon('tool', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.overdue }}</div><div class="kpi-value" data-kpi="overdue" style="color:var(--color-error);">{{ analytics.kpis.overdue }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-error-soft);color:var(--color-error);">{{ icon('alert', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">{{ dashboard_labels.resolution_rate }}</div><div class="kpi-value" data-kpi="resolution_rate" data-kpi-suffix="%" style="color:var(--color-success);">{{ analytics.kpis.resolution_rate }}%</div></div>
+    <div class="kpi-icon" style="background:var(--color-success-soft);color:var(--color-success);">{{ icon('check-circle', 20) }}</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="card card-pad">
+    <h2 class="card-title">Field Worker Workload</h2>
+    <p class="card-subtitle">Active vs. completed tasks per department worker.</p>
+    <div class="chart-box"><canvas id="workerWorkloadChart"></canvas></div>
+  </div>
+  <div class="card card-pad">
+    <h2 class="card-title">Priority Distribution</h2>
+    <p class="card-subtitle">Active and historical priority tiers in your department.</p>
+    <div class="chart-box"><canvas id="deptPriorityChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Department Complaint Queue</h2>
+      <p class="card-subtitle">Top recommended worker is pre-selected; officers can confirm or override.</p>
+    </div>
+    <form method="GET" class="flex gap-1 items-center">
+      <select name="status" class="form-select" style="width:auto;padding:0.4rem 0.7rem;" onchange="this.form.submit()">
+        <option value="">All Statuses</option>
+        {% for st in status_flow %}
+          <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  {% if complaints %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Reference</th><th>Issue</th><th>Ward / Due</th><th>Priority</th><th>Status</th><th>Worker Assignment</th></tr>
+        </thead>
+        <tbody>
+          {% for c in complaints %}
+            <tr>
+              <td><a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="fw-700 text-xs">{{ c.reference_code }}</a></td>
+              <td>
+                <div class="fw-600">{{ c.title }}</div>
+                <div class="text-xs text-muted">▲ {{ c.upvote_count }} upvotes</div>
+              </td>
+              <td>
+                <div>{{ c.ward.name }}</div>
+                <div class="text-xs" style="color:{{ 'var(--color-error)' if c.is_overdue else 'var(--color-muted)' }};">
+                  {{ c.due_at.strftime('%d %b, %H:%M') if c.due_at else '—' }}
+                  {% if c.is_overdue %} (Overdue){% endif %}
+                </div>
+              </td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td>
+                {% if c.status in ['Verified', 'Assigned'] and rec_map.get(c.id) %}
+                  <form action="{{ url_for('officer.assign_worker', complaint_id=c.id) }}" method="POST" class="flex gap-1 items-center">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="worker_id" class="form-select" style="min-width:190px;padding:0.35rem 0.5rem;font-size:0.8rem;">
+                      {% for r in rec_map[c.id] %}
+                        <option value="{{ r.worker_id }}" {{ 'selected' if r.is_top }} {{ 'disabled' if not r.is_available }}>
+                          {% if r.is_top %}★ {% endif %}{{ r.name }} ({{ r.active_workload }}/{{ r.max_capacity }}){% if not r.is_available %} - Off{% endif %}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-xs">Assign</button>
+                  </form>
+                {% elif c.assigned_worker %}
+                  <span class="text-sm fw-600">{{ c.assigned_worker.user.full_name }}</span>
+                {% else %}
+                  <span class="text-xs text-muted">Awaiting Admin Verify</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><h3>No complaints found in this view</h3></div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const charts = {{ analytics.charts | tojson }};
+  if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("workerWorkloadChart"), {
+      type: "bar",
+      data: {
+        labels: charts.workers.labels,
+        datasets: [
+          { label: "Active Tasks", data: charts.workers.active, backgroundColor: "#4F46E5", borderRadius: 6 },
+          { label: "Completed", data: charts.workers.completed, backgroundColor: "#14B8A6", borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    new Chart(document.getElementById("deptPriorityChart"), {
+      type: "doughnut",
+      data: {
+        labels: charts.priorities.labels,
+        datasets: [{ data: charts.priorities.values, backgroundColor: ["#94A3B8", "#0284C7", "#F59E0B", "#DC2626"], borderWidth: 2, borderColor: "#FFF" }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "60%", plugins: { legend: { position: "bottom" } } }
+    });
+  }
+</script>
+{% endblock %}

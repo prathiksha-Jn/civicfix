@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="CivicFix Logo">
+  <rect width="40" height="40" rx="11" fill="#0F172A"/>
+  <rect x="7" y="19" width="7" height="14" rx="2" fill="#4F46E5"/>
+  <rect x="16.5" y="11" width="7" height="22" rx="2" fill="#FFFFFF"/>
+  <rect x="26" y="15" width="7" height="18" rx="2" fill="#14B8A6"/>
+  <circle cx="30" cy="10" r="4" fill="#14B8A6"/>
+  <path d="M10.5 23v2M20 15v2M20 20v2" stroke="#0F172A" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

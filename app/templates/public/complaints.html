@@ -1,0 +1,107 @@
+{% extends "base_public.html" %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/badges.html' import status_badge, priority_badge %}
+
+{% block title %}Community Issues — {{ app_title }}{% endblock %}
+
+{% block content %}
+<section class="container mt-3 mb-3">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Community Issue Explorer</h1>
+      <p class="page-sub">Browse public complaints, check live progress, and upvote issues affecting your neighborhood.</p>
+    </div>
+    <a href="{{ url_for('citizen.report') }}" class="btn btn-primary btn-sm">{{ icon('plus', 16) }} Report New Issue</a>
+  </div>
+
+  <form method="GET" class="card card-pad mb-3">
+    <div class="flex flex-wrap gap-2 items-center">
+      <div style="flex:2;min-width:200px;">
+        <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search by ID, title, or street address...">
+      </div>
+      <div style="flex:1;min-width:140px;">
+        <select name="category" class="form-select">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}" {{ 'selected' if filters.category == cat.id }}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <select name="ward" class="form-select">
+          <option value="">All Wards</option>
+          {% for w in wards %}
+            <option value="{{ w.id }}" {{ 'selected' if filters.ward == w.id }}>{{ w.code }} — {{ w.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <select name="status" class="form-select">
+          <option value="">All Statuses</option>
+          {% for st in status_flow %}
+            <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="flex:1;min-width:120px;">
+        <select name="sort" class="form-select">
+          <option value="newest" {{ 'selected' if filters.sort == 'newest' }}>Newest</option>
+          <option value="upvotes" {{ 'selected' if filters.sort == 'upvotes' }}>Most Upvoted</option>
+          <option value="priority" {{ 'selected' if filters.sort == 'priority' }}>Highest Priority</option>
+          <option value="oldest" {{ 'selected' if filters.sort == 'oldest' }}>Oldest</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-navy btn-sm">Filter</button>
+      <a href="{{ url_for('public.community_complaints') }}" class="btn btn-ghost btn-sm">Reset</a>
+    </div>
+  </form>
+
+  {% if complaints %}
+    <div class="complaints-grid">
+      {% for c in complaints %}
+        <article class="card complaint-card">
+          {% if c.primary_before_image %}
+            <img src="{{ url_for('api.uploaded_file', filename=c.primary_before_image.filename) }}" alt="{{ c.title }}" class="complaint-thumb">
+          {% else %}
+            <div class="complaint-thumb-placeholder">{{ c.category.name }}</div>
+          {% endif %}
+          <div class="card-pad" style="display:flex;flex-direction:column;flex:1;gap:0.55rem;">
+            <div class="flex items-center justify-between gap-1 flex-wrap">
+              <span class="text-xs fw-700 text-muted">{{ c.reference_code }}</span>
+              <div class="flex gap-1 items-center">
+                {% if c.is_overdue %}<span class="badge badge-overdue">Overdue</span>{% endif %}
+                {{ status_badge(c.status) }}
+              </div>
+            </div>
+            <h3 style="margin:0;font-size:1rem;line-height:1.35;">
+              <a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" style="color:var(--color-navy);">{{ c.title }}</a>
+            </h3>
+            <p class="text-xs text-muted mt-0 mb-0">{{ c.address }} • {{ c.ward.name }}</p>
+            <div class="flex items-center justify-between gap-1" style="margin-top:auto;padding-top:0.65rem;border-top:1px solid var(--color-border);">
+              <div class="flex items-center gap-1">
+                {{ priority_badge(c.priority) }}
+              </div>
+              <div class="flex items-center gap-1">
+                {% if current_user %}
+                  <button type="button" data-upvote-ref="{{ c.reference_code }}" class="btn btn-xs {{ 'btn-primary' if c.id in upvoted_ids else 'btn-outline' }}">
+                    ▲ <span data-upvote-count="{{ c.reference_code }}">{{ c.upvote_count }}</span>
+                  </button>
+                {% else %}
+                  <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-xs">▲ {{ c.upvote_count }}</a>
+                {% endif %}
+                <a href="{{ url_for('public.track_complaint', reference_code=c.reference_code) }}" class="btn btn-ghost btn-xs">Track →</a>
+              </div>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card empty-state">
+      <h3>No complaints match your filters</h3>
+      <p class="text-sm">Try clearing filters or report a new civic issue.</p>
+      <a href="{{ url_for('public.community_complaints') }}" class="btn btn-outline btn-sm">Clear Filters</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

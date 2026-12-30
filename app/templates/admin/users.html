@@ -1,0 +1,284 @@
+{% extends "base_dashboard.html" %}
+{% from 'partials/icons.html' import icon %}
+
+{% block title %}User Management — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('admin.dashboard') }}">Admin</a><span>/</span><strong>User Management</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">User &amp; Staff Management</h1>
+    <p class="page-sub">Create Department Officer and Field Worker accounts, search, edit details, or manage access status. Public self-registration remains restricted to citizens.</p>
+  </div>
+</div>
+
+<!-- Summary KPIs -->
+<div class="kpi-grid cols-5">
+  <div class="kpi-card">
+    <div><div class="kpi-label">Total Accounts</div><div class="kpi-value">{{ summary.total }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('users', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Dept. Officers</div><div class="kpi-value" style="color:var(--color-indigo);">{{ summary.officers }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-indigo-soft);color:var(--color-indigo);">{{ icon('building', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Field Workers</div><div class="kpi-value" style="color:#B45309;">{{ summary.workers }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-warning-soft);color:#B45309;">{{ icon('tool', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Citizens</div><div class="kpi-value" style="color:var(--color-teal);">{{ summary.citizens }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-teal-soft);color:var(--color-teal);">{{ icon('globe', 20) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Active Users</div><div class="kpi-value" style="color:var(--color-success);">{{ summary.active }}</div></div>
+    <div class="kpi-icon" style="background:var(--color-success-soft);color:var(--color-success);">{{ icon('check-circle', 20) }}</div>
+  </div>
+</div>
+
+<!-- Create Staff Account Card -->
+<div class="card card-pad mb-3">
+  <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+    <div>
+      <h2 class="card-title">Create Staff Account</h2>
+      <p class="card-subtitle">Provision a Department Officer or Field Worker. A mandatory password change is enforced on first login.</p>
+    </div>
+    <span class="badge badge-indigo">Staff Only (Officer / Worker)</span>
+  </div>
+  <form method="POST" action="{{ url_for('admin.users') }}" class="form-grid" id="create-staff-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="form-group">
+      <label class="form-label" for="create_full_name">Full Name *</label>
+      <input id="create_full_name" type="text" name="full_name" class="form-control" placeholder="e.g. Anand Krishnan" required minlength="2">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="create_email">Email Address *</label>
+      <input id="create_email" type="email" name="email" class="form-control" placeholder="staff@example.com" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="create_phone">Phone Number</label>
+      <input id="create_phone" type="text" name="phone" class="form-control" placeholder="e.g. 98400 55000">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="create_role">Role *</label>
+      <select id="create_role" name="role" class="form-select" required>
+        <option value="officer">Department Officer</option>
+        <option value="worker">Field Worker</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="create_department_id">Department *</label>
+      <select id="create_department_id" name="department_id" class="form-select" required>
+        <option value="">Select Department</option>
+        {% for d in departments %}
+          <option value="{{ d.id }}">{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="create_password">Temporary Password *</label>
+      <input id="create_password" type="password" name="password" minlength="6" class="form-control" placeholder="Min. 6 chars (changed on 1st login)" required>
+    </div>
+    <div class="form-group full" id="create-skills-group" style="display:none;">
+      <label class="form-label" for="create_skills">Worker Skills *</label>
+      <input id="create_skills" type="text" name="skills" class="form-control" placeholder="e.g. asphalt patching, pothole repair, drainage jetting">
+      <span class="form-help">Comma-separated skills used by the automated worker recommendation engine.</span>
+    </div>
+    <div class="form-group full" style="align-items:flex-end;">
+      <button type="submit" class="btn btn-primary btn-sm">{{ icon('plus', 15) }} Create Staff Account</button>
+    </div>
+  </form>
+</div>
+
+<!-- Users Table with Search & Filters -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">All Accounts</h2>
+      <p class="card-subtitle">View, search, edit, activate, or deactivate user accounts.</p>
+    </div>
+  </div>
+  <form method="GET" action="{{ url_for('admin.users') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search name, email, or phone..." style="max-width:260px;">
+    <select name="role" class="form-select" style="width:auto;">
+      <option value="">All Roles</option>
+      <option value="officer" {{ 'selected' if filters.role == 'officer' }}>Department Officer</option>
+      <option value="worker" {{ 'selected' if filters.role == 'worker' }}>Field Worker</option>
+      <option value="citizen" {{ 'selected' if filters.role == 'citizen' }}>Citizen</option>
+      <option value="admin" {{ 'selected' if filters.role == 'admin' }}>Administrator</option>
+    </select>
+    <select name="status" class="form-select" style="width:auto;">
+      <option value="">All Statuses</option>
+      <option value="active" {{ 'selected' if filters.status == 'active' }}>Active</option>
+      <option value="inactive" {{ 'selected' if filters.status == 'inactive' }}>Inactive</option>
+    </select>
+    <button type="submit" class="btn btn-navy btn-sm">Filter</button>
+    <a href="{{ url_for('admin.users') }}" class="btn btn-ghost btn-sm">Reset</a>
+  </form>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Role</th>
+          <th>Department / Skills</th>
+          <th>Password</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <div class="fw-600">{{ u.full_name }}</div>
+              <div class="text-xs text-muted">{{ u.email }}{% if u.phone %} • {{ u.phone }}{% endif %}</div>
+            </td>
+            <td><span class="badge {{ 'badge-indigo' if u.role == 'officer' else ('badge-warning' if u.role == 'worker' else ('badge-teal' if u.role == 'citizen' else 'status-submitted')) }}">{{ u.role_label }}</span></td>
+            <td>
+              <div class="text-sm">{{ u.department.name if u.department else '—' }}</div>
+              {% if u.role == 'worker' and u.worker_profile %}
+                <div class="text-xs text-muted">{{ u.worker_profile.skills }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if u.must_change_password %}
+                <span class="badge badge-warning">Temp (Must Change)</span>
+              {% else %}
+                <span class="badge status-submitted">Set</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {{ 'badge-success' if u.is_active else 'badge-danger' }}">
+                {{ 'Active' if u.is_active else 'Inactive' }}
+              </span>
+            </td>
+            <td>
+              <div class="flex gap-1 items-center">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs edit-user-btn"
+                  data-id="{{ u.id }}"
+                  data-name="{{ u.full_name }}"
+                  data-email="{{ u.email }}"
+                  data-phone="{{ u.phone }}"
+                  data-role="{{ u.role }}"
+                  data-dept="{{ u.department_id or '' }}"
+                  data-skills="{{ u.worker_profile.skills if u.worker_profile else '' }}"
+                >Edit</button>
+                {% if u.id != current_user.id %}
+                  <form method="POST" action="{{ url_for('admin.users') }}" data-confirm="Change active status for {{ u.full_name }}?" data-confirm-title="Update Account Status">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="toggle">
+                    <input type="hidden" name="user_id" value="{{ u.id }}">
+                    <button type="submit" class="btn {{ 'btn-soft-danger' if u.is_active else 'btn-success' }} btn-xs">
+                      {{ 'Deactivate' if u.is_active else 'Activate' }}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="text-xs text-muted">You</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="empty-state">No users match your search or filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal-backdrop" id="edit-user-modal" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
+  <div class="modal-card" style="width:min(520px,100%);">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="mt-0 mb-0" id="edit-user-title">Edit Account</h3>
+      <button type="button" class="btn btn-ghost btn-xs" id="edit-user-close" aria-label="Close">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.users') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="edit">
+      <input type="hidden" name="user_id" id="edit_user_id">
+      <div class="form-group">
+        <label class="form-label" for="edit_full_name">Full Name *</label>
+        <input id="edit_full_name" type="text" name="full_name" class="form-control" required minlength="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="edit_email">Email *</label>
+        <input id="edit_email" type="email" name="email" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="edit_phone">Phone</label>
+        <input id="edit_phone" type="text" name="phone" class="form-control">
+      </div>
+      <div class="form-group" id="edit-dept-group">
+        <label class="form-label" for="edit_department_id">Department</label>
+        <select id="edit_department_id" name="department_id" class="form-select">
+          <option value="">— None —</option>
+          {% for d in departments %}
+            <option value="{{ d.id }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group full" id="edit-skills-group" style="display:none;">
+        <label class="form-label" for="edit_skills">Worker Skills</label>
+        <input id="edit_skills" type="text" name="skills" class="form-control">
+      </div>
+      <div class="form-group full">
+        <label class="form-label" for="edit_reset_password">Reset Temporary Password (Optional)</label>
+        <input id="edit_reset_password" type="password" name="reset_password" minlength="6" class="form-control" placeholder="Leave blank to keep existing password">
+        <span class="form-help">If set, the user will be required to change it on their next login.</span>
+      </div>
+      <div class="form-group full flex gap-1" style="flex-direction:row;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="edit-user-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Toggle worker skills field on Create Staff form
+  const createRole = document.getElementById("create_role");
+  const createSkillsGroup = document.getElementById("create-skills-group");
+  const createSkillsInput = document.getElementById("create_skills");
+  function syncCreateSkills() {
+    const isWorker = createRole.value === "worker";
+    createSkillsGroup.style.display = isWorker ? "flex" : "none";
+    createSkillsInput.required = isWorker;
+  }
+  createRole?.addEventListener("change", syncCreateSkills);
+  syncCreateSkills();
+
+  // Edit User Modal logic
+  const editModal = document.getElementById("edit-user-modal");
+  const closeEdit = () => editModal.classList.remove("open");
+  document.getElementById("edit-user-close")?.addEventListener("click", closeEdit);
+  document.getElementById("edit-user-cancel")?.addEventListener("click", closeEdit);
+  editModal?.addEventListener("click", (e) => { if (e.target === editModal) closeEdit(); });
+
+  document.querySelectorAll(".edit-user-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const role = btn.dataset.role;
+      document.getElementById("edit_user_id").value = btn.dataset.id;
+      document.getElementById("edit_full_name").value = btn.dataset.name;
+      document.getElementById("edit_email").value = btn.dataset.email;
+      document.getElementById("edit_phone").value = btn.dataset.phone;
+      document.getElementById("edit_department_id").value = btn.dataset.dept;
+      document.getElementById("edit_skills").value = btn.dataset.skills;
+      document.getElementById("edit_reset_password").value = "";
+
+      const isStaff = role === "officer" || role === "worker";
+      document.getElementById("edit-dept-group").style.display = isStaff ? "flex" : "none";
+      document.getElementById("edit-skills-group").style.display = role === "worker" ? "flex" : "none";
+      document.getElementById("edit-user-title").textContent = `Edit ${btn.dataset.name} (${role})`;
+      editModal.classList.add("open");
+    });
+  });
+</script>
+{% endblock %}

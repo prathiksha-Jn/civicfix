@@ -1,0 +1,135 @@
+{% from "components/macros.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_title }} — {{ app_subtitle }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body data-poll-enabled="{{ '1' if current_user else '0' }}"
+      data-poll-interval="{{ polling_interval_ms }}"
+      {% block body_attrs %}{% endblock %}>
+
+  <div class="prototype-banner">
+    <strong>Academic Prototype</strong> &mdash; {{ app_disclaimer }}
+  </div>
+
+  <header class="navbar" id="main-navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="{{ url_for('public.landing') }}">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="{{ app_title }} logo">
+        <span>
+          {{ app_title }}
+          <span class="brand-sub">Smart Civic Tech</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="{{ url_for('public.landing') }}" class="{{ 'active' if request.endpoint == 'public.landing' else '' }}">Home</a>
+        <a href="{{ url_for('public.community_complaints') }}" class="{{ 'active' if request.endpoint == 'public.community_complaints' else '' }}">Community Issues</a>
+        <a href="{{ url_for('public.landing') }}#how-it-works">How It Works</a>
+        <a href="{{ url_for('public.landing') }}#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        {% if current_user %}
+          <a class="btn btn-outline btn-sm" href="{% if current_user.role == 'admin' %}{{ url_for('admin.dashboard') }}{% elif current_user.role == 'officer' %}{{ url_for('officer.dashboard') }}{% elif current_user.role == 'worker' %}{{ url_for('worker.dashboard') }}{% else %}{{ url_for('citizen.dashboard') }}{% endif %}">
+            Dashboard ({{ current_user.role_label }})
+          </a>
+          {% if current_user.role in ['citizen', 'admin'] %}
+          <a class="btn btn-primary btn-sm" href="{{ url_for('citizen.report') }}">{{ icon('plus') }} Report Issue</a>
+          {% endif %}
+          <form method="POST" action="{{ url_for('auth.logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-ghost btn-sm" type="submit">Sign Out</button>
+          </form>
+        {% else %}
+          <a class="btn btn-outline btn-sm" href="{{ url_for('auth.login') }}">Sign In</a>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">Report an Issue</a>
+        {% endif %}
+      </div>
+
+      <button class="nav-mobile-btn" id="nav-mobile-toggle" aria-label="Toggle menu">
+        {{ icon('menu') }}
+      </button>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="container" style="margin-top: 1rem;">
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'error' else category }}" data-flash-msg="{{ message }}" data-flash-cat="{{ category }}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="{{ url_for('public.landing') }}" style="color:#FFFFFF;margin-bottom:0.75rem;">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="{{ app_title }}">
+            <span>{{ app_title }}</span>
+          </a>
+          <p style="font-size:0.86rem;color:#94A3B8;max-width:320px;">
+            {{ app_tagline }} An open, transparent civic issue tracking prototype built with Flask, SQLite, Chart.js, and Docker readiness.
+          </p>
+        </div>
+        <div>
+          <h4>Platform</h4>
+          <a href="{{ url_for('public.landing') }}">Overview</a>
+          <a href="{{ url_for('public.community_complaints') }}">Community Complaints</a>
+          <a href="{{ url_for('citizen.report') }}">Report an Issue</a>
+          <a href="{{ url_for('public.landing') }}#workflow">Resolution Lifecycle</a>
+        </div>
+        <div>
+          <h4>Access Portals</h4>
+          <a href="{{ url_for('auth.login') }}">Citizen Portal</a>
+          <a href="{{ url_for('auth.login') }}">Admin Console</a>
+          <a href="{{ url_for('auth.login') }}">Department Officer</a>
+          <a href="{{ url_for('auth.login') }}">Field Worker App</a>
+        </div>
+        <div>
+          <h4>Project Info</h4>
+          <a href="{{ url_for('public.landing') }}#faq">FAQ &amp; Help</a>
+          <span style="display:block;font-size:0.82rem;color:#94A3B8;margin-top:0.35rem;">Coimbatore-inspired fictional demo data.</span>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 {{ app_title }} &mdash; Academic CSE Team Project Prototype.</span>
+        <span>Not affiliated with any government agency or municipality.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="confirm-title">Please Confirm</h3>
+      <p id="confirm-text" style="font-size:0.9rem;color:#475569;"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/poll.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

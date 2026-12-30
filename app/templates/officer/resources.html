@@ -1,0 +1,113 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Resources &amp; Inventory — {{ app_title }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for(current_user.role + '.dashboard') }}">{{ current_user.role_label }}</a><span>/</span><strong>Resources</strong>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Tools &amp; Materials Inventory</h1>
+    <p class="page-sub">Track available stock, allocate to active complaints, and return reusable tools after work completion.</p>
+  </div>
+</div>
+
+<div class="detail-grid mb-3">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Current Stock</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Resource</th><th>Type</th><th>Department</th><th>Available / Total</th><th>Allocated</th></tr></thead>
+        <tbody>
+          {% for r in resources %}
+            <tr>
+              <td class="fw-600">{{ r.name }}</td>
+              <td><span class="badge {{ 'badge-indigo' if r.resource_type == 'tool' else 'badge-teal' }}">{{ r.resource_type|title }}</span></td>
+              <td class="text-xs text-muted">{{ r.department.name }}</td>
+              <td><strong>{{ r.available_quantity }}</strong> / {{ r.total_quantity }} {{ r.unit }}</td>
+              <td>{{ r.allocated_quantity }} {{ r.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <h2 class="card-title mb-2">Allocate to Complaint</h2>
+    <form method="POST" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="allocate">
+      <div class="form-group">
+        <label class="form-label">Complaint</label>
+        <select name="complaint_id" class="form-select" required>
+          {% for c in active_complaints %}
+            <option value="{{ c.id }}">{{ c.reference_code }} — {{ c.title[:38] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Resource</label>
+        <select name="resource_id" class="form-select" required>
+          {% for r in resources %}
+            <option value="{{ r.id }}">{{ r.name }} ({{ r.available_quantity }} {{ r.unit }} avail.)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Quantity</label>
+        <input type="number" name="quantity" min="1" value="1" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Allocate Stock</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><h2 class="card-title">Recent Resource Allocations</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Complaint</th><th>Resource</th><th>Qty</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for a in allocations %}
+          <tr>
+            <td><a href="{{ url_for('public.track_complaint', reference_code=a.complaint.reference_code) }}" class="fw-700 text-xs">{{ a.complaint.reference_code }}</a></td>
+            <td class="fw-600">{{ a.resource.name }}</td>
+            <td>{{ a.quantity }} {{ a.resource.unit }}</td>
+            <td><span class="badge status-submitted">{{ a.resource.resource_type|title }}</span></td>
+            <td><span class="badge {{ 'badge-success' if a.status == 'returned' else ('status-submitted' if a.status == 'consumed' else 'badge-warning') }}">{{ a.status|title }}</span></td>
+            <td>
+              {% if a.status == 'allocated' %}
+                <form method="POST">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="return">
+                  <input type="hidden" name="allocation_id" value="{{ a.id }}">
+                  <button type="submit" class="btn btn-outline btn-xs">{{ 'Return Tool' if a.resource.resource_type == 'tool' else 'Mark Consumed' }}</button>
+                </form>
+              {% else %}
+                <span class="text-xs text-muted">{{ a.returned_at.strftime('%d %b') if a.returned_at else 'Done' }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted" style="padding:1.5rem;">No resource allocations yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card card-pad">
+  <h2 class="card-title mb-2">Add New Resource Item</h2>
+  <form method="POST" class="flex flex-wrap gap-2 items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add">
+    <div style="flex:2;min-width:180px;"><label class="form-label text-xs">Name</label><input type="text" name="name" class="form-control" placeholder="e.g. Asphalt Cutter" required></div>
+    <div style="flex:1;min-width:120px;"><label class="form-label text-xs">Type</label><select name="resource_type" class="form-select"><option value="tool">Tool (Reusable)</option><option value="material">Material (Consumable)</option></select></div>
+    <div style="flex:1;min-width:100px;"><label class="form-label text-xs">Unit</label><input type="text" name="unit" value="units" class="form-control" required></div>
+    <div style="flex:1;min-width:90px;"><label class="form-label text-xs">Qty</label><input type="number" name="total_quantity" min="1" value="5" class="form-control" required></div>
+    {% if current_user.role == 'admin' %}
+      <div style="flex:1;min-width:150px;"><label class="form-label text-xs">Department</label><select name="department_id" class="form-select" required>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <button type="submit" class="btn btn-navy btn-sm">Add Item</button>
+  </form>
+</div>
+{% endblock %}
