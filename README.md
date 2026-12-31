@@ -269,3 +269,5 @@ docker run -d -p 8080:5000 --name civicfix-alt -v civicfix-data:/app/instance ci
 - **Missing tables / fresh start:** Delete `instance/civicfix.db` and run `python seed.py`.
 - **PowerShell activation blocked:** Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` or invoke `.\.venv\Scripts\python.exe run.py` directly.
 - **Demo buttons hidden:** Verify `DEMO_MODE=true` is set in `.env` or environment variables.
+
+Docker CI/CD automation verified using GitHub Actions.
